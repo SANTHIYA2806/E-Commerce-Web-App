@@ -23,6 +23,7 @@ from django.contrib import messages
 from django.shortcuts import redirect
 from django.conf import settings
 from elasticsearch import Elasticsearch
+import re
 
 
 def category_items_view(request, category_id):
@@ -135,38 +136,63 @@ def all_products(request):
     page_obj = paginator.get_page(page_number)
     return render(request, 'accounts/all_products.html', {'page_obj': page_obj})
 
-
 def search_products(request):
-    query = request.GET.get("q")
+    query = request.GET.get("q", "")
     results = []
 
     if query:
         es = Elasticsearch(
-    "https://localhost:9200",
-    basic_auth=("elastic", "fsaGl0c*yzQV03Bb+48O"),  # 👈 Use the new password here
-    verify_certs=False  # Only for local dev with self-signed certs
-)
-        response = es.search(
-            index="products",
-            query={
-                "multi_match": {
-                    "query": query,
-                    "fields": ["name", "description", "category"]
-                }
-            }
+            "https://localhost:9200",
+            basic_auth=("elastic", "fsaGl0c*yzQV03Bb+48O"),
+            verify_certs=False
         )
 
-        hits = response.get("hits", {}).get("hits", [])
-        results = [hit["_source"] for hit in hits]
-  # Clean list of products
+        # Try to extract price (like "under 50")
+        price_match = re.search(r'under\s+(\d+)', query.lower())
+        price_limit = float(price_match.group(1)) if price_match else None
 
-    # Always return HttpResponse
+        # Remove "under 50" from query so we search just the product/category terms
+        clean_query = re.sub(r'under\s+\d+', '', query, flags=re.IGNORECASE).strip()
+
+        # Build Elasticsearch query dynamically
+        es_query = {
+            "bool": {
+                "must": [],
+                "filter": []
+            }
+        }
+
+        # Add text match (for name, description, category)
+        if clean_query:
+            es_query["bool"]["must"].append({
+                "multi_match": {
+                    "query": clean_query,
+                    "fields": ["name", "description", "category"]
+                }
+            })
+
+        # Add price filter
+        if price_limit is not None:
+            es_query["bool"]["filter"].append({
+                "range": {
+                    "price": {
+                        "lte": price_limit
+                    }
+                }
+            })
+
+        # Search in Elasticsearch
+        try:
+            response = es.search(index="products", query=es_query)
+            hits = response.get("hits", {}).get("hits", [])
+            results = [hit["_source"] for hit in hits]
+        except Exception as e:
+            print("Elasticsearch error:", e)
+
     return render(request, "accounts/search_results.html", {
         "results": results,
         "query": query
     })
-
-      
 
 def category_products(request, id):
     category = get_object_or_404(ProductCategory, id=id)
