@@ -1,0 +1,57 @@
+{% extends 'accounts/base.html' %}
+
+{% load static %}
+
+{% block title %}{{ category.name }} - Products{% endblock %}
+
+{% block content %}
+<style>
+    .product-card {
+        border: 1px solid #ddd;
+        padding: 15px;
+        border-radius: 10px;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: pointer;
+        text-align: center;
+        background-color: white;
+    }
+
+    .product-card:hover {
+        transform: scale(1.03);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .product-card img {
+        height: 160px;
+        object-fit: contain;
+        margin-bottom: 10px;
+    }
+
+    h2 {
+        margin-top: 30px;
+        margin-bottom: 30px;
+        text-align: center;
+        font-weight: bold;
+        color: #343a40;
+    }
+</style>
+
+<h2>{{ category.name }} Products</h2>
+
+<div class="row">
+    {% for product in products %}
+    <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+        <div class="product-card">
+            <h6 class="text-muted">ID: {{ product.id }}</h6>
+            <img src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid">
+            <h5 class="mt-2">{{ product.name }}</h5>
+            <p class="text-muted small">Description: {{ product.description }}</p>
+            <p><strong>Quantity:</strong> {{ product.quantity }}</p>
+            <p><strong>Price:</strong> ₹{{ product.price }}</p>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-center text-muted">No products available in this category.</p>
+    {% endfor %}
+</div>
+{% endblock %}
